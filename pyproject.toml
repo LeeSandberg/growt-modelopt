@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "growt-modelopt"
+version = "0.2.0"
+description = "Growt transfer audit wrapper for NVIDIA ModelOpt quantization"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.0", "numpy>=1.24", "growt-client>=0.2.0"]
+
+[project.optional-dependencies]
+modelopt = ["nvidia-modelopt"]
+dev = ["pytest", "pytest-mock"]
+
+[tool.setuptools.packages.find]
+include = ["growt_modelopt*"]
