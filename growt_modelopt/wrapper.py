@@ -91,10 +91,30 @@ def growt_quantize(
         labels_reference=final_labels,
     )
 
-    # 7. Print rich report
+    # 7. Editability prediction — which classes can be recovered?
+    editability = None
+    if len(features_original) == len(features_quantized):
+        try:
+            logger.info("[Growt] Predicting per-class editability...")
+            editability = client.editability_predict(
+                features_original=features_original.tolist(),
+                labels=final_labels,
+                features_compressed=features_quantized.tolist(),
+            )
+        except Exception as e:
+            logger.debug("[Growt] Editability prediction skipped: %s", e)
+
+    # 8. Print rich report
     print(format_audit_report(audit, metrics, title="GROWT MODELOPT QUANTIZATION AUDIT"))
 
-    # 8. Fail on degradation
+    if editability and "per_class" in editability:
+        print("\n  Per-Class Recoverability:")
+        for cls, info in editability["per_class"].items():
+            rec = info.get("recommendation", "?")
+            marker = "!!" if rec == "HIGH" else "  "
+            print(f"  {marker} Class {cls}: {rec}")
+
+    # 9. Fail on degradation
     if fail_on_red_flag and audit.diagnosis == "RED_FLAG":
         raise QuantizationDegradationError(audit.diagnosis, audit.report)
 
@@ -156,7 +176,27 @@ def growt_quantize_compare(
         variants=variant_features,
     )
 
-    # 4. Print comparison report
+    # 4. Auto-pick safest level
+    safe_level = None
+    try:
+        logger.info("[Growt] Finding safest quantization level...")
+        safe_level = client.audit_safe_level(
+            features_train=features_ref.tolist(),
+            labels_train=final_labels,
+            variants=variant_features,
+        )
+    except Exception as e:
+        logger.debug("[Growt] Safe-level check skipped: %s", e)
+
+    # 5. Print comparison report
     print(format_quantization_report(result, metrics_per_variant))
+
+    if safe_level:
+        rec = safe_level.get("recommended_level")
+        rationale = safe_level.get("rationale", "")
+        if rec:
+            print(f"\n  Recommended safe level: {rec}")
+        else:
+            print(f"\n  No safe level found: {rationale[:120]}")
 
     return result
